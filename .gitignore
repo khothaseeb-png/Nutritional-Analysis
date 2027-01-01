@@ -1,0 +1,22 @@
+# Runtime / generated
+.nutriscope.json
+.nutriscope.ico
+nutriscope-error.log
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Streamlit secrets (config.toml is kept so the theme travels)
+.streamlit/secrets.toml
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
