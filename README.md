@@ -97,7 +97,7 @@ applies every change live — no "submit" button anywhere.
 ### 6 · Train and interrogate the model (🤖 Model Lab)
 1. The default features (protein, carbohydrate, fat, alcohol, fiber) already give
    **R² ≈ 0.99**. Adjust the test fraction and seed if you like.
-2. Open the **feature-set ablation** chart: minerals-only ≈ 0.6 → +fat ≈ 0.93 →
+2. Open the **feature-set ablation** chart: sodium + cholesterol ≈ 0.01 → +fat ≈ 0.64 →
    full macros ≈ 0.99. The model gets good exactly when it's given the nutrients
    that actually carry energy.
 3. Check the **coefficient chart** — fitted values land near **4 / 4 / 9 / 7 kcal/g**,
@@ -136,10 +136,10 @@ fat, 7 kcal/g for alcohol. NutriScope uses this twice:
 
 ## 🔧 Under the hood
 
-The source CSV ships **without a header row** and with units glued to the numbers
+The source CSV has a header row (with a few misspelt names) and units glued to the numbers
 (`3.6 g`, `289.00 mg`, `33.00 IU`). The app:
 
-1. Detects the missing header and applies a positional schema
+1. Maps headers to nutrients, preferring measured fat columns over rounded label ones
 2. Parses values and units with vectorised regex, normalising mg/mcg → canonical units
 3. De-duplicates, handles blanks per your chosen strategy, drops incomplete core records
 4. Infers food groups and brands from item names
@@ -163,6 +163,10 @@ Nutritional-Analysis/
 Optional: `pip install streamlit-lottie` and drop a Lottie JSON into `assets/`
 to replace the built-in animated ornament. Entrance animations (animate.css) and
 count-up metrics load from CDN with built-in fallbacks when offline.
+
+## Animation credits
+
+[canvas-confetti](https://github.com/catdad/canvas-confetti) (ISC) and [vanilla-tilt.js](https://github.com/micku7zu/vanilla-tilt.js) (MIT), loaded from jsDelivr.
 
 ## 🩺 Troubleshooting
 
