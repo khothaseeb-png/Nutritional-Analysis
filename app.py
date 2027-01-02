@@ -30,7 +30,7 @@ st.set_page_config(
     page_title="NutriScope · Food Composition & Intake Analysis",
     page_icon="🥗",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 BASE_DIR = Path(__file__).parent
@@ -331,16 +331,36 @@ hr{border-color:var(--line);}
 """)
 
 
+CALM = """
+[data-testid="stIconMaterial"]{font-family:'Material Symbols Rounded'!important;}
+[data-testid="stAppViewContainer"]{background:var(--bg);}
+[data-testid="stAppViewContainer"]::before,[data-testid="stAppViewContainer"]::after{display:none;}
+[data-testid="stMainBlockContainer"]{max-width:1200px;padding-top:2.5rem;}
+.ns-hero{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:0 0 1rem;}
+.ns-hero::after{display:none;}
+.ns-title{font-size:2rem;background:none;-webkit-text-fill-color:var(--text);margin:0 0 .25rem;}
+.ns-chips{margin-top:.7rem;}
+.ns-chip{font-family:'Inter',sans-serif;font-size:.76rem;}
+.ns-sec .bar,.ns-card .ico{display:none;}
+.ns-sec h4{font-size:1.15rem;}
+.ns-card{background:var(--surf);}
+.ns-card:hover{transform:none;box-shadow:none;}
+.ns-card .k{text-transform:none;letter-spacing:0;font-size:.8rem;}
+.ns-note{font-size:.86rem;max-width:80ch;}
+button:focus-visible{outline:2px solid var(--pri)!important;outline-offset:2px;}
+"""
+
+
 def inject_css(p, motion, compact):
     st.markdown("<style>" + CSS.safe_substitute(tokens(
         p, dict(pad=".55rem .8rem" if compact else ".9rem 1.1rem",
-                motion="1" if motion else "0"))) + "</style>", unsafe_allow_html=True)
+                motion="1" if motion else "0"))) + CALM + "</style>", unsafe_allow_html=True)
     st.markdown('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/'
                 'animate.css/4.1.1/animate.min.css">', unsafe_allow_html=True)
 
 
 def section(title, tag=""):
-    tag_html = f'<span class="tag">{tag}</span>' if tag else ""
+    tag_html = ""  # tags hidden: they were course-day labels and decoration
     st.markdown(f'<div class="ns-sec"><span class="bar"></span><h4>{title}</h4>{tag_html}</div>',
                 unsafe_allow_html=True)
 
@@ -380,18 +400,23 @@ def counters(p, items, height=112):
 <style>$css
 .wrap{display:flex;gap:10px;flex-wrap:wrap}
 .c{position:relative;flex:1 1 150px;min-width:132px;border:1px solid $line;border-radius:16px;padding:11px 14px;
-   background:linear-gradient(160deg,$surf2,$surf);overflow:hidden;opacity:0;transform:translateY(12px);
+   background:linear-gradient(160deg,$surf2,$surf);overflow:hidden;opacity:0;
    animation:up .5s cubic-bezier(.2,.8,.2,1) forwards}
 .c:before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--t)}
 .c .k{font-size:9.5px;letter-spacing:.15em;text-transform:uppercase;color:$muted}
 .c .v{font-size:25px;font-weight:700;letter-spacing:-.03em;color:var(--t);margin:3px 0 1px;
    font-family:'Space Grotesk','Inter',sans-serif}
 .c .s{font-size:10.5px;color:$muted}
-.c .i{position:absolute;right:9px;top:8px;font-size:15px;opacity:.5}
-@keyframes up{to{opacity:1;transform:none}}
+.c .i{display:none}
+@keyframes up{to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.c{animation:none;opacity:1;transform:none}}
 </style>
 <div class="wrap" id="w"></div>
+<script src="https://cdn.jsdelivr.net/npm/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js"></script>
+<script>
+window.addEventListener('load',function(){if(window.VanillaTilt&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  VanillaTilt.init(document.querySelectorAll('.c'),{max:8,speed:400});});
+</script>
 <script>
 var DATA=$data, started=false;
 var w=document.getElementById('w');
@@ -825,6 +850,21 @@ def build_dataset(path_str, mtime, overrides_json, opts_json):
         df = df.iloc[1:].reset_index(drop=True)
         df.columns = cols
         mapping = alias_map(cols)
+        # Explicit fixes: prefer measured fat columns over rounded label ones,
+        # and accept the source file's misspellings.
+        fixes = {"fat": "total_fat", "saturated_fatty_acids": "saturated_fat",
+                 "monounsaturated_fatty_acids": "monounsaturated_fat",
+                 "polyunsaturated_fatty_acids": "polyunsaturated_fat",
+                 "fatty_acids_total_trans": None, "irom": "iron", "zink": "zinc",
+                 "phosphorous": "phosphorus", "lucopene": "lycopene",
+                 "cryptoxanthin_beta": "cryptoxanthin"}
+        fixes.update({k: k for k in ("vitamin_a_rae", "carotene_alpha", "carotene_beta",
+                                     "lutein_zeaxanthin", "pantothenic_acid")})
+        if "fat" in cols:
+            fixes["total_fat"] = None
+        if "saturated_fatty_acids" in cols:
+            fixes["saturated_fat"] = None
+        mapping.update({k: v for k, v in fixes.items() if k in cols})
         conf = {c: ("high" if mapping[c] else "none") for c in cols}
     else:
         cols = [f"c{i:02d}" for i in range(df.shape[1])]
@@ -992,12 +1032,10 @@ with st.sidebar:
 # =====================================================================
 #  6 · CONTROL DESK  (permanently visible, live)
 # =====================================================================
-st.markdown('<div class="ns-desk">', unsafe_allow_html=True)
-with bordered():
-    st.markdown('<div class="ns-sec" style="margin:.5rem 0 .3rem"><span class="bar"></span>'
-                '<h4>Control desk</h4><span class="tag">every change applies live</span></div>',
-                unsafe_allow_html=True)
-    d1, d2, d3, d4, d5 = st.columns([1.1, 1.2, .85, 1.05, .8], gap="small")
+hero_col, art_col = st.columns([4, 1])
+hero_slot, art_slot = hero_col.empty(), art_col.empty()
+with st.expander("Display and data settings", expanded=False):
+    d1, d2, d3, d4, d5 = st.columns(5)
     with d1:
         basis = st.selectbox("Report values per", ["100 g", "labelled serving", "custom grams"],
                              index=["100 g", "labelled serving", "custom grams"].index(ctl("basis", "100 g")),
@@ -1015,7 +1053,7 @@ with bordered():
     with d5:
         compact = toggle("Compact", ctl("compact", False), key="d_compact")
 
-    d6, d7, d8, d9, d10 = st.columns([1.1, .8, 1.15, .85, 1.15], gap="small")
+    d6, d7, d8, d9, d10 = st.columns(5)
     with d6:
         chart_h = st.slider("Chart height", 260, 620, int(ctl("chart_h", 380)), 20, key="d_charth")
     with d7:
@@ -1032,7 +1070,7 @@ with bordered():
     with d10:
         iqr_k = st.slider("Energy fence · IQR ×", 1.0, 4.0, float(ctl("iqr", 1.5)), 0.1, key="d_iqr")
 
-    d11, d12, d13, d14 = st.columns([1.05, 1.05, 1.05, 1.6], gap="small")
+    d11, d12, d13 = st.columns(3)
     with d11:
         drop_out = toggle("Exclude energy extremes", ctl("drop_out", False), key="d_dropout")
     with d12:
@@ -1041,12 +1079,10 @@ with bordered():
         anim_style = st.selectbox("Entrance style", ["Rise", "Animate.css", "Off"],
                                   index=["Rise", "Animate.css", "Off"].index(ctl("entrance", "Rise")),
                                   key="d_entrance")
-    with d14:
-        b1, b2, b3 = st.columns(3, gap="small")
-        reset_btn = b1.button("↺ Reset", key="d_reset", help="Restore controls and re-seed the plate")
-        rand_btn = b2.button("🎲 Random plate", key="d_rand")
-        clear_btn = b3.button("🗑 Clear plate", key="d_clear")
-st.markdown("</div>", unsafe_allow_html=True)
+    b1, b2, b3 = st.columns(3)
+    reset_btn = b1.button("↺ Reset", key="d_reset", help="Restore controls and re-seed the plate")
+    rand_btn = b2.button("🎲 Random plate", key="d_rand")
+    clear_btn = b3.button("🗑 Clear plate", key="d_clear")
 
 WS["ctl"].update(dict(basis=basis, custom_g=custom_g, eunit=eunit, palette=palette_name,
                       compact=compact, chart_h=chart_h, motion=motion, strategy=strategy,
@@ -1161,14 +1197,15 @@ def add_food(row, grams, quiet=False):
                             group=str(row["food_group"]), grams=float(grams), per100=per100))
     bump()
     if not quiet:
+        WS["celebrate"] = WS.get("celebrate", 0) + 1
         toast(f"Added {grams:.0f} g · {str(row['name'])[:34]}", "🍽️")
 
 
 def seed_plate():
-    slots = [(["Bananas, raw", "Banana"], 120), (["Egg, whole, raw", "Egg, fresh, raw, whole", "Egg"], 100),
-             (["Bread, whole wheat", "Bread, whole-wheat", "Bread"], 60),
-             (["Milk, whole", "Whole Milk", "Milk"], 200),
-             (["Yogurt, Greek", "Yogurt"], 150)]
+    slots = [(["Bananas, raw", "Banana"], 120), (["Egg, fresh, raw, whole", "Egg"], 100),
+             (["Bread, commercially prepared, whole-wheat", "Bread"], 60),
+             (["Milk, with added vitamin D, 3.25% milkfat, whole", "Milk"], 200),
+             (["Yogurt, whole milk, plain, Greek", "Yogurt"], 150)]
     for queries, g in slots:
         hit = None
         for q in queries:
@@ -1237,34 +1274,39 @@ verified = ("atwater_delta" in FOODS) and float(FOODS["atwater_delta"].abs().med
 chip = ('<span class="ns-chip ok">● schema verified by Atwater</span>' if verified
         else '<span class="ns-chip warn">● schema unverified — see Data &amp; Schema</span>')
 plate_g = sum(it["grams"] for it in WS["plate"])
-st.markdown(f"""
-<div class="{fx('ns-hero')}">
-  <div class="ns-brandline">
-    <div class="ns-mark"><svg width="21" height="21" viewBox="0 0 24 24" fill="none">
-      <path d="M12 21c-4.5-2.2-7-6-7-10.2C5 6.5 8 3.6 12 3c4 .6 7 3.5 7 7.8C19 15 16.5 18.8 12 21Z" fill="currentColor" opacity=".92"/>
-      <path d="M12 20V7.5M12 12l3.2-3.2M12 15l-3.2-3.2" stroke="#0A110E" stroke-width="1.5" stroke-linecap="round"/>
-    </svg></div>
-    <div class="ns-word">Nutri<span>Scope</span></div>
-    <div class="ns-kicker">Pandas · NumPy · Plotly · scikit-learn</div>
-  </div>
-  <div class="ns-title">Nutrition Intake &amp;<br>Food Composition Analysis</div>
-  <div class="ns-sub">A composition table turned into a decision tool: search {len(FOODS):,} foods, build a plate,
-  weigh it against daily reference intakes, and watch a regression model rediscover the Atwater energy factors
-  from the data itself.</div>
+hero_slot.markdown(f"""
+<div class="ns-hero">
+  <div class="ns-title">NutriScope</div>
+  <div class="ns-sub">Search {len(FOODS):,} foods, build a plate and compare it with FDA Daily Values.</div>
   <div class="ns-chips">
-    <span class="ns-chip"><b>{len(FOODS):,}</b> foods</span>
-    <span class="ns-chip"><b>{len(NCOLS)}</b> nutrients mapped</span>
-    <span class="ns-chip"><b>{FOODS.food_group.nunique()}</b> food groups</span>
-    <span class="ns-chip"><b>{len(WS['plate'])}</b> plate items · {plate_g:,.0f} g</span>
-    <span class="ns-chip">{PORTION_LABEL}</span>{chip}
-  </div>
-  <div class="ns-ribbon">
-    <i style="background:{P['pri']}"></i><i style="background:{P['teal']}"></i><i style="background:{P['blue']}"></i>
-    <i style="background:{P['violet']}"></i><i style="background:{P['berry']}"></i><i style="background:{P['tomato']}"></i>
-    <i style="background:{P['carrot']}"></i><i style="background:{P['amber']}"></i>
+    <span class="ns-chip"><b>{len(WS['plate'])}</b> items on your plate, {plate_g:,.0f} g</span>
+    <span class="ns-chip">Values {PORTION_LABEL}</span>{chip}
   </div>
 </div>""", unsafe_allow_html=True)
-st.write("")
+
+def confetti_burst():
+    """Draws on the parent page so the burst is not clipped by the component frame."""
+    n = WS.pop("celebrate", 0)
+    if not (n and motion):
+        return
+    components.html("""
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+<script>
+try {
+  if (window.confetti && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var d = window.parent.document, c = d.createElement('canvas');
+    c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:999999';
+    d.body.appendChild(c);
+    confetti.create(c, {resize: true})({particleCount: 90, spread: 75, origin: {y: .7}})
+      .then(function(){ c.remove(); });
+  }
+} catch (e) {}
+</script><!-- """ + uuid.uuid4().hex + " -->", height=0)
+
+
+if motion:
+    with art_slot.container():
+        ornament(P, height=150, key="hero_food")
 
 tab_over, tab_food, tab_plate, tab_cmp, tab_ml, tab_data = st.tabs([
     "📊  Overview", "🔍  Food Explorer", "🍽️  My Plate",
@@ -1333,7 +1375,7 @@ with tab_over:
         fig.update_xaxes(ticktext=[pretty(c) for c in corr_cols], tickvals=list(range(len(corr_cols))))
         fig.update_yaxes(ticktext=[pretty(c) for c in corr_cols], tickvals=list(range(len(corr_cols))))
         fig.update_layout(height=max(400, 34 * len(corr_cols) + 130),
-                          title="Energy tracks fat and protein; sodium and water are nearly orthogonal")
+                          title="Energy rises with fat and falls with water")
         st.plotly_chart(fig, **W_PLOT)
 
     c3, c4 = st.columns(2, gap="medium")
@@ -2175,3 +2217,5 @@ st.markdown(f"""
   <span>NutriScope · Nutrition Intake &amp; Food Composition Analysis</span>
   <span>Pandas · NumPy · Plotly · scikit-learn · Streamlit — Day 1 → Day 10 integrated practical</span>
 </div>""", unsafe_allow_html=True)
+
+confetti_burst()
